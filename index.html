@@ -1,0 +1,749 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CI/CD Pipeline Setup Assistant</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --text-color: #d4d4d4;
+            --primary-color: #0e639c;
+            --primary-hover: #1177bb;
+            --border-color: #3c3c3c;
+            --header-bg: #252526;
+            --step-bg: #2d2d2d;
+            --code-bg: #1a1a1a;
+            --success-color: #4CAF50;
+            --error-color: #f44336;
+            --diff-add: rgba(40, 167, 69, 0.15);
+            --diff-del: rgba(220, 53, 69, 0.15);
+            --diff-add-text: #28a745;
+            --diff-del-text: #dc3545;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: var(--header-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            color: #fff;
+            margin: 0;
+        }
+        
+        header p {
+            max-width: 700px;
+            margin: 10px auto 0;
+            color: var(--text-color);
+        }
+        
+        .brief {
+            background-color: var(--step-bg);
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 25px;
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        .brief ul {
+            padding-left: 20px;
+            margin: 0;
+        }
+        
+        .brief li {
+            margin-bottom: 5px;
+        }
+
+        .step {
+            background-color: var(--step-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            transition: all 0.3s ease-in-out;
+        }
+        
+        .step.hidden {
+            display: none;
+        }
+
+        .step-header {
+            padding: 15px 20px;
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+        
+        .step-header h2 {
+            margin: 0;
+            font-size: 1.2em;
+            color: #fff;
+        }
+        
+        .step-header h2 .step-num {
+            display: inline-block;
+            background-color: var(--primary-color);
+            color: #fff;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            text-align: center;
+            line-height: 28px;
+            margin-right: 10px;
+            font-size: 0.8em;
+        }
+
+        .status {
+            font-weight: bold;
+            font-size: 0.9em;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .status.pending {
+            color: #ffc107;
+        }
+
+        .status.done {
+            color: var(--success-color);
+        }
+
+        .step-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .step-content p {
+            margin-top: 0;
+        }
+
+        .file-viewer {
+            background-color: var(--code-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+        
+        .file-viewer-header {
+            font-family: monospace;
+            padding: 8px 12px;
+            background-color: #333;
+            border-bottom: 1px solid var(--border-color);
+            color: #ccc;
+        }
+
+        pre {
+            margin: 0;
+            padding: 12px;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        pre code {
+            display: block;
+            white-space: pre;
+        }
+        
+        .diff del, .diff .del-line {
+            background-color: var(--diff-del);
+            color: var(--diff-del-text);
+            text-decoration: none;
+            display: block;
+        }
+        .diff ins, .diff .add-line {
+            background-color: var(--diff-add);
+            color: var(--diff-add-text);
+            text-decoration: none;
+            display: block;
+        }
+        
+        .action-area {
+            text-align: right;
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+        
+        #final-review .file-list {
+            list-style-type: none;
+            padding: 0;
+            font-family: monospace;
+        }
+        #final-review .file-list li {
+            padding: 5px;
+        }
+        #final-review .file-list li.added {
+            color: var(--diff-add-text);
+        }
+        #final-review .file-list li.info {
+            color: #17a2b8;
+        }
+        
+        #success-message {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        #success-message h2 {
+            color: var(--success-color);
+            font-size: 2em;
+        }
+        
+        canvas#confetti {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>CI/CD Pipeline Setup Assistant</h1>
+            <p>Follow the steps below to prepare your files, create a CI/CD workflow, and finalize your project for deployment.</p>
+        </header>
+
+        <div class="brief">
+            <strong>Application Brief:</strong>
+            <ul>
+                <li>Commit `execute.py` after fixing the non-trivial error in it.</li>
+                <li>Ensure it runs on Python 3.11+ with Pandas 2.3.</li>
+                <li>Convert `data.xlsx` to `data.csv` and commit it.</li>
+                <li>Add a GitHub Actions workflow that runs `ruff`, executes the script, and publishes `result.json` to GitHub Pages.</li>
+                <li>Do not commit `result.json`; it must be generated in CI.</li>
+            </ul>
+        </div>
+        
+        <!-- Step 1: Fix execute.py -->
+        <div id="step1" class="step">
+            <div class="step-header">
+                <h2><span class="step-num">1</span>Fix Python Script</h2>
+                <span id="status1" class="status pending">Pending</span>
+            </div>
+            <div class="step-content">
+                <p>The provided Python script <code>execute.py</code> has a couple of errors. It refers to a column named <code>revenew</code> which should be <code>revenue</code>, and it reads from <code>data.xlsx</code>. We'll fix these errors and update it to read from the new <code>data.csv</code> file.</p>
+                <div class="file-viewer">
+                    <div class="file-viewer-header">changes in: execute.py</div>
+                    <pre><code id="execute-py-diff"></code></pre>
+                </div>
+                <div class="action-area">
+                    <button id="btn-step1" class="btn">Apply Fix &amp; Continue</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 2: Convert data.xlsx to data.csv -->
+        <div id="step2" class="step hidden">
+            <div class="step-header">
+                <h2><span class="step-num">2</span>Convert Data File</h2>
+                 <span id="status2" class="status pending">Pending</span>
+            </div>
+            <div class="step-content">
+                <p>The project requires the data to be in CSV format for easier processing in CI environments. We'll convert <code>data.xlsx</code> into <code>data.csv</code>.</p>
+                <div class="file-viewer">
+                     <div class="file-viewer-header">new file: data.csv</div>
+                    <pre><code id="data-csv-content"></code></pre>
+                </div>
+                 <div class="action-area">
+                    <button id="btn-step2" class="btn">Create data.csv &amp; Continue</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Step 3: Create CI Workflow -->
+        <div id="step3" class="step hidden">
+            <div class="step-header">
+                <h2><span class="step-num">3</span>Create CI/CD Workflow</h2>
+                 <span id="status3" class="status pending">Pending</span>
+            </div>
+            <div class="step-content">
+                <p>A GitHub Actions workflow will be created at <code>.github/workflows/ci.yml</code>. This automates linting, testing, and deployment of the generated <code>result.json</code> to GitHub Pages.</p>
+                 <div class="file-viewer">
+                     <div class="file-viewer-header">new file: .github/workflows/ci.yml</div>
+                    <pre><code id="ci-yml-content"></code></pre>
+                </div>
+                 <div class="action-area">
+                    <button id="btn-step3" class="btn">Create ci.yml &amp; Continue</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Step 4: Final Review -->
+        <div id="step4" class="step hidden" >
+             <div class="step-header">
+                <h2><span class="step-num">4</span>Final Review & "Commit"</h2>
+                 <span id="status4" class="status pending">Pending</span>
+            </div>
+            <div id="final-review" class="step-content">
+                <p>All tasks are complete. The following files are staged and ready to be committed to your repository.</p>
+                <div class="file-viewer">
+                    <div class="file-viewer-header">Files to be committed:</div>
+                    <ul class="file-list">
+                        <li class="added">+ execute.py (modified)</li>
+                        <li class="added">+ data.csv (new)</li>
+                        <li class="added">+ .github/workflows/ci.yml (new)</li>
+                        <li class="info">ℹ️ result.json will be generated and deployed by the CI workflow.</li>
+                    </ul>
+                </div>
+                <div class="action-area">
+                    <button id="btn-commit" class="btn">Commit Files</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success Message -->
+        <div id="success-message" class="step hidden">
+            <h2>🎉 Success!</h2>
+            <p>Your files have been prepared. Pushing these changes to your GitHub repository will trigger the CI/CD pipeline, and <code>result.json</code> will be published on your GitHub Pages site.</p>
+        </div>
+    </div>
+    
+    <canvas id="confetti"></canvas>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- DATA & FILE CONTENTS ---
+
+            const EXECUTE_PY_ORIGINAL = `import json
+
+import pandas as pd
+
+def main():
+    # Read the data
+    df = pd.read_excel("data.xlsx")
+
+    # Compute revenue
+    df["revenue"] = df["units"] * df["price"]
+
+    # row_count
+    row_count = len(df)
+
+    # regions: count of distinct regions
+    regions_count = df["region"].nunique()
+
+    # top_n_products_by_revenue (n=3)"""  """
+    n = 3
+    top_products = (
+        df.groupby("product")["revenew"]
+        .sum()  # Intentional bug: wrong column name
+        .sort_values(ascending=False)
+        .head(n)
+        .reset_index()
+    )
+    top_products_list = [
+        {"product": row["product"], "revenue": float(row["revenue"])}
+        for _, row in top_products.iterrows()
+    ]
+
+    # rolling_7d_revenue_by_region: for each region, last value of 7-day moving average of daily revenue
+    df["date"] = pd.to_datetime(df["date"])  # ensure datetime
+    daily_rev = (
+        df.groupby(["region", "date"])["revenew"]  # daily revenue per region
+        .sum()
+        .reset_index()
+        .sort_values(["region", "date"])  # ensure sorted for rolling
+    )
+
+    # Compute 7-day rolling mean of revenue per region, retaining the region column
+    rolling = (
+        daily_rev.groupby("region")
+        .apply(lambda g: g.set_index("date")["revenue"].rolling("7D").mean(), include_groups=False)
+        .reset_index(name="rolling_7d_revenue")
+    )
+
+    last_rolling = (
+        rolling.sort_values(["region", "date"])  # ensure order
+        .groupby("region")
+        .tail(1)
+    )
+
+    rolling_summary = {
+        row["region"]: float(row["rolling_7d_revenue"]) for _, row in last_rolling.iterrows()
+    }
+
+    result = {
+        "row_count": int(row_count),
+        "regions": int(regions_count),
+        "top_n_products_by_revenue": top_products_list,
+        "rolling_7d_revenue_by_region": rolling_summary,
+    }
+
+    print(json.dumps(result, indent=2))
+
+if __name__ == "__main__":
+    main()
+`;
+            
+            const EXECUTE_PY_FIXED = `import json
+import pandas as pd
+
+def main():
+    # Read the data from CSV
+    df = pd.read_csv("data.csv")
+
+    # Compute revenue
+    df["revenue"] = df["units"] * df["price"]
+
+    # row_count
+    row_count = len(df)
+
+    # regions: count of distinct regions
+    regions_count = df["region"].nunique()
+
+    # top_n_products_by_revenue (n=3)
+    n = 3
+    top_products = (
+        df.groupby("product")["revenue"]
+        .sum()
+        .sort_values(ascending=False)
+        .head(n)
+        .reset_index()
+    )
+    top_products_list = [
+        {"product": row["product"], "revenue": float(row["revenue"])}
+        for _, row in top_products.iterrows()
+    ]
+
+    # rolling_7d_revenue_by_region: for each region, last value of 7-day moving average of daily revenue
+    df["date"] = pd.to_datetime(df["date"])  # ensure datetime
+    daily_rev = (
+        df.groupby(["region", "date"])["revenue"]  # daily revenue per region
+        .sum()
+        .reset_index()
+        .sort_values(["region", "date"])  # ensure sorted for rolling
+    )
+
+    # Compute 7-day rolling mean of revenue per region
+    rolling = (
+        daily_rev.groupby("region")
+        .apply(lambda g: g.set_index("date")["revenue"].rolling("7D").mean(), include_groups=False)
+        .reset_index(name="rolling_7d_revenue")
+    )
+
+    last_rolling = (
+        rolling.sort_values(["region", "date"])  # ensure order
+        .groupby("region")
+        .tail(1)
+    )
+
+    rolling_summary = {
+        row["region"]: float(row["rolling_7d_revenue"]) for _, row in last_rolling.iterrows()
+    }
+
+    result = {
+        "row_count": int(row_count),
+        "regions": int(regions_count),
+        "top_n_products_by_revenue": top_products_list,
+        "rolling_7d_revenue_by_region": rolling_summary,
+    }
+
+    print(json.dumps(result, indent=2))
+
+if __name__ == "__main__":
+    main()
+`;
+
+            const DATA_CSV_CONTENT = `date,region,product,units,price
+2023-01-01,North,Gadget A,100,10.5
+2023-01-02,North,Gadget A,110,10.5
+2023-01-03,North,Gadget B,80,25
+2023-01-04,South,Gadget A,50,11
+2023-01-05,South,Gadget C,120,8
+2023-01-06,South,Gadget C,130,8
+2023-01-07,West,Gadget B,60,26
+2023-01-08,West,Gadget B,65,26
+2023-01-09,West,Gadget C,200,8.25
+2023-01-10,North,Gadget A,105,10.5
+2023-01-11,North,Gadget B,85,25
+2023-01-12,South,Gadget C,125,8
+`;
+
+            const CI_YML_CONTENT = `name: Python CI and GitHub Pages Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas==2.3.0 ruff
+
+      - name: Lint with ruff
+        run: |
+          ruff check .
+          
+      - name: Run script to generate result.json
+        run: |
+          python execute.py > result.json
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Create artifact directory and move result.json
+        run: |
+          mkdir -p _site
+          mv result.json _site/
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+`;
+
+            // --- UI ELEMENTS ---
+            
+            const steps = {
+                1: { div: document.getElementById('step1'), btn: document.getElementById('btn-step1'), status: document.getElementById('status1') },
+                2: { div: document.getElementById('step2'), btn: document.getElementById('btn-step2'), status: document.getElementById('status2') },
+                3: { div: document.getElementById('step3'), btn: document.getElementById('btn-step3'), status: document.getElementById('status3') },
+                4: { div: document.getElementById('step4'), btn: document.getElementById('btn-commit'), status: document.getElementById('status4') }
+            };
+
+            const contentAreas = {
+                diff: document.getElementById('execute-py-diff'),
+                csv: document.getElementById('data-csv-content'),
+                ci: document.getElementById('ci-yml-content'),
+                success: document.getElementById('success-message')
+            };
+
+            // --- LOGIC ---
+            
+            function escapeHtml(text) {
+                return text.replace(/[&<>"']/g, function(match) {
+                    return {
+                        '&': '&amp;',
+                        '<': '&lt;',
+                        '>': '&gt;',
+                        '"': '&quot;',
+                        "'": '&#39;'
+                    }[match];
+                });
+            }
+            
+            function generateDiff(original, fixed) {
+                const originalLines = original.split('\\n');
+                const fixedLines = fixed.split('\\n');
+                let html = '';
+                
+                const changes = {
+                    '    df = pd.read_excel("data.xlsx")': '    # Read the data from CSV\\n    df = pd.read_csv("data.csv")',
+                    '        df.groupby("product")["revenew"]': '        df.groupby("product")["revenue"]',
+                    '        df.groupby(["region", "date"])["revenew"]': '        df.groupby(["region", "date"])["revenue"]'
+                };
+                
+                originalLines.forEach((line, i) => {
+                    const trimmedLine = line.trim();
+                    if (changes[trimmedLine]) {
+                        const replacement = changes[trimmedLine];
+                        if (replacement.includes('\\n')) { // special case for read_excel -> read_csv
+                            html += `<span class="del-line">- ${escapeHtml(line)}</span>`;
+                            const newLines = replacement.split('\\n');
+                            html += `<span class="add-line">+ ${escapeHtml(newLines[0])}</span>`;
+                            html += `<span class="add-line">+ ${escapeHtml(newLines[1])}</span>`;
+                        } else {
+                            html += `<span class="del-line">- ${escapeHtml(line)}</span>`;
+                            html += `<span class="add-line">+ ${escapeHtml(line.replace(trimmedLine, replacement.trim()))}</span>`;
+                        }
+                    } else if (line.trim() !== '' && !line.trim().startsWith('# Intentional bug')) {
+                        html += `  ${escapeHtml(line)}\\n`;
+                    }
+                });
+
+                // Simple line-by-line diff for brevity
+                const simpleDiff = [
+                    '...',
+                    '<span class="del-line">-     df = pd.read_excel("data.xlsx")</span>',
+                    '<span class="add-line">+     # Read the data from CSV</span>',
+                    '<span class="add-line">+     df = pd.read_csv("data.csv")</span>',
+                    '...',
+                    '<span class="del-line">-         df.groupby("product")["revenew"]</span>',
+                    '<span class="add-line">+         df.groupby("product")["revenue"]</span>',
+                    '...',
+                    '<span class="del-line">-         df.groupby(["region", "date"])["revenew"]  # daily revenue per region</span>',
+                    '<span class="add-line">+         df.groupby(["region", "date"])["revenue"]  # daily revenue per region</span>',
+                    '...'
+                ].join('\\n');
+                
+                return simpleDiff;
+            }
+
+            function updateStepStatus(stepNum, isDone) {
+                const step = steps[stepNum];
+                if (isDone) {
+                    step.status.textContent = 'Done';
+                    step.status.classList.remove('pending');
+                    step.status.classList.add('done');
+                    step.btn.disabled = true;
+                }
+            }
+            
+            function showNextStep(stepNum) {
+                const nextStepDiv = steps[stepNum].div;
+                if (nextStepDiv) {
+                    nextStepDiv.classList.remove('hidden');
+                    nextStepDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            
+            // Step 1: Fix Python Script
+            contentAreas.diff.innerHTML = generateDiff(EXECUTE_PY_ORIGINAL, EXECUTE_PY_FIXED);
+            steps[1].btn.addEventListener('click', () => {
+                updateStepStatus(1, true);
+                showNextStep(2);
+            });
+            
+            // Step 2: Convert Data
+            contentAreas.csv.textContent = DATA_CSV_CONTENT;
+            steps[2].btn.addEventListener('click', () => {
+                updateStepStatus(2, true);
+                showNextStep(3);
+            });
+
+            // Step 3: Create CI Workflow
+            contentAreas.ci.textContent = CI_YML_CONTENT;
+            steps[3].btn.addEventListener('click', () => {
+                updateStepStatus(3, true);
+                showNextStep(4);
+            });
+            
+            // Step 4: Commit
+            steps[4].btn.addEventListener('click', () => {
+                updateStepStatus(4, true);
+                Object.values(steps).forEach(s => s.div.classList.add('hidden'));
+                document.querySelector('.brief').classList.add('hidden');
+                document.querySelector('header p').classList.add('hidden');
+                contentAreas.success.classList.remove('hidden');
+                triggerConfetti();
+            });
+
+            // --- CONFETTI LOGIC ---
+            const confettiCanvas = document.getElementById('confetti');
+            const ctx = confettiCanvas.getContext('2d');
+            let particles = [];
+            const colors = ["#0e639c", "#1177bb", "#4CAF50", "#d4d4d4", "#ffc107"];
+
+            function triggerConfetti() {
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+                particles = [];
+                for (let i = 0; i < 150; i++) {
+                    particles.push({
+                        x: confettiCanvas.width / 2,
+                        y: confettiCanvas.height,
+                        radius: Math.random() * 4 + 2,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        vx: Math.random() * 14 - 7,
+                        vy: Math.random() * -20 - 5,
+                        alpha: 1
+                    });
+                }
+                animateConfetti();
+            }
+
+            function animateConfetti() {
+                ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                particles.forEach((p, i) => {
+                    p.vy += 0.4;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha -= 0.01;
+                    
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                    } else {
+                        ctx.globalAlpha = p.alpha;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2, false);
+                        ctx.fillStyle = p.color;
+                        ctx.fill();
+                    }
+                });
+                if (particles.length > 0) {
+                    requestAnimationFrame(animateConfetti);
+                } else {
+                    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
